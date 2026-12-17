@@ -293,8 +293,6 @@ private struct TooltipShell<Content: View>: View {
 
 private struct TooltipHeader<Mark: View>: View {
     let title: String
-    /// The account's named tier, when the provider publishes one.
-    var subtitle: String?
     /// Sits on the header's own line, so saying when a reading was taken costs
     /// the card no extra height.
     var note: String?
@@ -310,34 +308,22 @@ private struct TooltipHeader<Mark: View>: View {
     var body: some View {
         HStack(alignment: .center, spacing: NotchLayout.headerGap) {
             mark
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 0) {
-                    Text(title)
-                        .font(Typography.cardTitle(scale: typographyScale))
-                        .foregroundStyle(Palette.textPrimary)
-                        // The title names the model; a long note yields before it does.
-                        .layoutPriority(1)
-                    if let note {
-                        Spacer(minLength: Design.px(20))
-                        Text(note)
-                            .font(Typography.cardBody(scale: typographyScale))
-                            .foregroundStyle(secondaryInk)
-                            .lineLimit(1)
-                    }
-                    // On the title's own line rather than centred on the
-                    // whole block, so a provider that names a tier under its
-                    // title puts the accessory exactly where one that does
-                    // not puts it.
-                    if let accessory {
-                        Spacer(minLength: Design.px(20))
-                        accessory
-                    }
-                }
-                if let subtitle {
-                    Text(subtitle)
+            HStack(spacing: 0) {
+                Text(title)
+                    .font(Typography.cardTitle(scale: typographyScale))
+                    .foregroundStyle(Palette.textPrimary)
+                    // The title names the model; a long note yields before it does.
+                    .layoutPriority(1)
+                if let note {
+                    Spacer(minLength: Design.px(20))
+                    Text(note)
                         .font(Typography.cardBody(scale: typographyScale))
                         .foregroundStyle(secondaryInk)
                         .lineLimit(1)
+                }
+                if let accessory {
+                    Spacer(minLength: Design.px(20))
+                    accessory
                 }
             }
         }
@@ -697,7 +683,7 @@ private struct MoneyStat: View {
     }
 }
 
-/// What a provider's limits say: its mark and name, the tier it is on, a line
+/// What a provider's limits say: its mark and name, a line
 /// when something is blocked or cannot be read, and one row per metered window
 /// — label, reset, bar, and the percentage spelled out at both ends.
 ///
@@ -748,8 +734,9 @@ struct ProviderLimitsContent: View {
         return rows.allSatisfy { NotchLayout.splitRowFits(leading: $0.0, trailing: $0.1, width: $0.2) }
     }
 
+    /// An aggregate local runtime has a status summary in place of quota rows.
     private var runtimeSummary: String? {
-        guard snapshot.kind == .localRuntime, snapshot.localModel == nil else { return nil }
+        guard snapshot.kind == .localRuntime, snapshot.localModel == nil, snapshot.windows.isEmpty else { return nil }
         return snapshot.localRuntime?.summary
     }
 
@@ -776,13 +763,6 @@ struct ProviderLimitsContent: View {
             TooltipHeader(title: snapshot.kind == .localRuntime
                           ? L10n.t("\(snapshot.localModel?.brand?.displayName ?? snapshot.displayName) · Local")
                           : L10n.t("\(snapshot.displayName) Usage"),
-                          // A runtime with nothing loaded has no window to
-                          // draw, so its own summary — "2 models loaded",
-                          // "Server reachable · No models loaded" — stands in
-                          // for the tier line. The notch never reaches this:
-                          // it makes a cell per model and none at all for a
-                          // runtime that has none.
-                          subtitle: snapshot.plan ?? runtimeSummary,
                           note: activityNote ?? (snapshot.localModel?.brand != nil ? snapshot.displayName : readingAge),
                           accessory: headerAccessory) {
                 ProviderGlyphView(glyph: snapshot.glyph, customIconFilename: snapshot.customIconFilename)
@@ -794,7 +774,7 @@ struct ProviderLimitsContent: View {
                     .padding(.top, NotchLayout.headerToBlock)
             }
 
-            if let message = snapshot.statusMessage {
+            if let message = snapshot.statusMessage ?? runtimeSummary {
                 Text(message)
                     .font(Typography.cardBody(scale: typographyScale))
                     .foregroundStyle(secondaryInk)
@@ -1412,7 +1392,6 @@ struct TooltipCard: View {
             statusMessage: snapshot.statusMessage,
             blockMessage: snapshot.block?.summary(now: now),
             hasTokenUsage: snapshot.tokenUsage != nil || snapshot.customUsageHistory != nil,
-            hasPlan: snapshot.plan != nil,
             hasResetCredits: snapshot.availableResetCredits(at: now) != nil,
             localModelName: snapshot.localModel?.name,
             showsLocalPerformance: snapshot.showsLocalPerformance,

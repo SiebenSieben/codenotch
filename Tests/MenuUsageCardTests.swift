@@ -292,6 +292,28 @@ final class MenuUsageCardTests: XCTestCase {
                        ["ollama-local"])
     }
 
+    func testPlanMetadataDoesNotChangeTheMenuOrTooltip() throws {
+        let now = Date()
+        let providers: [(String, ProviderGlyph)] = [
+            ("Codex", .openai), ("OpenCode", .opencode), ("Claude", .claude), ("Kimi", .kimi)
+        ]
+        for (name, glyph) in providers {
+            let plain = ProviderSnapshot(id: name.lowercased(), displayName: name, glyph: glyph,
+                                         fidelity: .official, status: .ok,
+                                         windows: [LimitWindow(id: "weekly", label: "Weekly limit", usedFraction: 0.5)])
+            var named = plain
+            named.plan = "Example plan"
+            let menu = try render(MenuUsageCard(snapshot: plain, now: now).fixedSize())
+            let namedMenu = try render(MenuUsageCard(snapshot: named, now: now).fixedSize())
+            XCTAssertEqual(menu.size, namedMenu.size, name)
+            XCTAssertEqual(try XCTUnwrap(menu.tiffRepresentation), try XCTUnwrap(namedMenu.tiffRepresentation), name)
+
+            let tooltip = try render(TooltipCard(snapshot: plain, now: now))
+            let namedTooltip = try render(TooltipCard(snapshot: named, now: now))
+            XCTAssertEqual(tooltip.size, namedTooltip.size, name)
+        }
+    }
+
     /// A card is as tall as the provider has limits — never a reserved row for
     /// one it does not publish.
     func testTheCardGrowsWithWhatTheProviderPublishes() throws {
@@ -620,7 +642,7 @@ final class MenuUsageCardTests: XCTestCase {
     }
 
     /// Flipping Detail changes what is under the header, never where the
-    /// header's switch is — with or without a tier named under the title.
+    /// header's switch is — even when the account publishes a plan.
     ///
     /// The item is its card's fitting height rounded up to a whole point, and
     /// a card centred in that leftover moved by a different fraction open
@@ -636,11 +658,10 @@ final class MenuUsageCardTests: XCTestCase {
             XCTAssertEqual(closed.minX, open.minX, accuracy: 0.001, "the switch moved horizontally")
             XCTAssertEqual(closed.size, open.size)
         }
-        // And a tier line under the title does not push the switch down onto it.
         let plain = try switchFrame(for: claude(), expanded: false, now: now)
         let withTier = try switchFrame(for: tiered, expanded: false, now: now)
         XCTAssertEqual(plain.midY, withTier.midY, accuracy: 1,
-                       "the switch followed the tier line instead of the title")
+                       "the plan changed the switch position")
     }
 
     /// The top of an item's view, drawn as the menu would draw it.

@@ -29,10 +29,7 @@ struct MenuUsageCard: View {
     var onToggle: (() -> Void)?
     /// Where the switch ended up, in this card's own coordinates.
     ///
-    /// Reported rather than worked out, so the geometry lives in one place:
-    /// the switch sits on the title's line whether or not a tier is named
-    /// under it. The menu item hit-tests against this — see
-    /// `MenuCardHostingView`.
+    /// The menu item uses this frame for hit testing in `MenuCardHostingView`.
     var onSwitchFrame: ((CGRect) -> Void)?
     /// Read here rather than passed in, the way `ProviderDetailContent` reads
     /// it: one preference, one reader, and the menu follows a change to it

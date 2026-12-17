@@ -21,19 +21,16 @@ final class TypographyTests: XCTestCase {
         let standardHeight = NotchLayout.cardHeight(
             windowCount: 2,
             sessionCount: 1,
-            hasPlan: true,
             typographyScale: 1.0
         )
         let largeHeight = NotchLayout.cardHeight(
             windowCount: 2,
             sessionCount: 1,
-            hasPlan: true,
             typographyScale: 1.3
         )
         let extraLargeHeight = NotchLayout.cardHeight(
             windowCount: 2,
             sessionCount: 1,
-            hasPlan: true,
             typographyScale: 1.5
         )
 

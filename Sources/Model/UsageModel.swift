@@ -3,7 +3,7 @@ import Foundation
 /// How much to trust a provider's numbers. The UI never presents a derived or
 /// manual figure as if a vendor had published it.
 extension String {
-    /// Nil when this would be an empty plan line on the card.
+    /// Treat a blank plan name as missing.
     var nonEmptyPlan: String? {
         let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
@@ -383,8 +383,7 @@ struct ProviderSnapshot: Identifiable, Equatable {
     /// endpoint; it never changes the profile token buckets. Other providers
     /// leave this nil because they do not expose the same account-level data.
     var tokenUsage: CodexTokenUsage? = nil
-    /// The account's named tier, when the provider publishes one. Shown under
-    /// the tooltip title. Nil when there is nothing to name.
+    /// The account's named tier, when the provider publishes one.
     var plan: String? = nil
 
     /// Unused rate-limit resets reported for this account.
