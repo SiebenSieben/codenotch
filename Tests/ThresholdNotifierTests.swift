@@ -24,7 +24,7 @@ final class ThresholdNotifierTests: XCTestCase {
                           label: String = "Current session") -> ProviderSnapshot {
         ProviderSnapshot(
             id: id, displayName: name, glyph: .claude, fidelity: .official, status: .ok,
-            windows: [LimitWindow(id: "session", label: label, usedFraction: fraction)],
+            windows: [LimitWindow(id: "session", label: label, usedFraction: fraction, duration: 5 * 3600)],
             headlineID: "session"
         )
     }
@@ -38,7 +38,7 @@ final class ThresholdNotifierTests: XCTestCase {
         XCTAssertEqual(alerts.count, 1, "still crossing, not crossing again")
         XCTAssertEqual(alerts[0].threshold, 80)
         XCTAssertEqual(alerts[0].usedPercent, 82)
-        XCTAssertEqual(alerts[0].windowLabel, "Current session")
+        XCTAssertEqual(alerts[0].windowLabel, "5h limit")
     }
 
     func testCrossingHundredAfterEightyAlertsAgain() {

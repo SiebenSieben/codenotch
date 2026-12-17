@@ -97,7 +97,7 @@ final class StatusItemSummaryTests: XCTestCase {
         XCTAssertEqual(entry.countdown, "2h 18m")
         XCTAssertNil(entry.label)
         XCTAssertFalse(entry.isStale)
-        XCTAssertEqual(entry.detail, "Claude — Current session: 72% Used · 28% left · 2h 18m")
+        XCTAssertEqual(entry.detail, "Claude — 5h limit: 72% Used · 28% left · 2h 18m")
     }
 
     func testCodexReadsItsFiveHourPrimaryWindow() throws {
@@ -351,7 +351,7 @@ final class StatusItemSummaryTests: XCTestCase {
         let entry = try XCTUnwrap(result.entries.first)
         XCTAssertEqual(entry.percent, "—")
         XCTAssertEqual(entry.countdown, "—")
-        XCTAssertEqual(entry.detail, "Claude — Current session: Resetting…")
+        XCTAssertEqual(entry.detail, "Claude — 5h limit: Resetting…")
         XCTAssertNil(result.nextChange)
     }
 
@@ -408,11 +408,7 @@ final class StatusItemSummaryTests: XCTestCase {
         let on = try XCTUnwrap(summary([claude(0.32, resetIn: hour)], weekly: true).entries.first)
         XCTAssertNil(off.weeklyFraction, "the new presentation is opt-in")
         XCTAssertEqual(on.weeklyFraction, 0.31)
-        // The window's own label, which for Claude's second window is the one
-        // the provider declared. The line used to say "Weekly Limit" whatever
-        // the window was, which misnamed this one and would misname a monthly
-        // allowance too.
-        XCTAssertTrue(on.detail.contains("All models: 31% Used · 69% left"), on.detail)
+        XCTAssertTrue(on.detail.contains("Weekly limit: 31% Used · 69% left"), on.detail)
         XCTAssertEqual(on.percent, "32%", "weekly usage never replaces the existing session share")
     }
 
@@ -506,7 +502,7 @@ final class StatusItemSummaryTests: XCTestCase {
     /// and leads with the one the bar above it is showing.
     func testTheTooltipLeadsWithTheEndTheBarIsShowing() throws {
         let left = try XCTUnwrap(summary([claude(0.72, resetIn: 2 * hour)], remaining: true).entries.first)
-        XCTAssertEqual(left.detail, "Claude — Current session: 28% left · 72% Used · 2h 00m")
+        XCTAssertEqual(left.detail, "Claude — 5h limit: 28% left · 72% Used · 2h 00m")
     }
 
     /// Derived from the rounded used half, the rule `Percent.halves` follows,
@@ -541,7 +537,7 @@ final class StatusItemSummaryTests: XCTestCase {
                                          remaining: true).entries.first)
         XCTAssertEqual(spent.weeklyFraction, 0.31)
         XCTAssertEqual(try XCTUnwrap(left.weeklyFraction), 0.69, accuracy: 0.0001)
-        XCTAssertTrue(left.detail.contains("All models: 69% left · 31% Used"), left.detail)
+        XCTAssertTrue(left.detail.contains("Weekly limit: 69% left · 31% Used"), left.detail)
     }
 
     /// A provider with no five-hour reading is a dash whichever end the bar

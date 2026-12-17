@@ -131,7 +131,7 @@ final class UsageResetWatcher {
             let event = UsageResetEvent(
                 providerID: snapshot.id,
                 providerName: snapshot.displayName,
-                windowLabel: headline.label,
+                windowLabel: headline.displayLabel,
                 glyph: snapshot.glyph,
                 previousFraction: previous.fraction,
                 currentFraction: fraction,

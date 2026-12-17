@@ -541,15 +541,16 @@ private struct LimitWindowRow: View {
 
     var body: some View {
         if let money = window.money {
-            MoneyBreakdownView(title: window.label, money: money, fidelity: fidelity,
+            MoneyBreakdownView(title: window.displayLabel, money: money, fidelity: fidelity,
                                resetText: window.resetsAt == nil ? nil : resetText,
                                projection: window.usageProjection(now: now),
                                showsRemaining: showsRemaining)
         } else if isCountRow {
-            SplitRow(leading: window.label, trailing: window.detail ?? window.usedText ?? "\(window.used ?? 0)")
+            SplitRow(leading: window.displayLabel, trailing: window.detail ?? window.usedText ?? "\(window.used ?? 0)")
         } else {
             VStack(alignment: .leading, spacing: 0) {
-                SplitRow(leading: window.label, trailing: resetText)
+                SplitRow(leading: window.displayLabel, trailing: resetText)
+                    .minimumScaleFactor(0.8)
 
                 // No bar without a denominator — an empty track would read as "none
                 // used", which is not what "we do not know the limit" means.
@@ -738,7 +739,7 @@ struct ProviderLimitsContent: View {
         let rows = snapshot.windows.compactMap { window -> (String, String, CGFloat)? in
             guard let resetsAt = window.resetsAt else { return nil }
             let inset = window.group == nil ? 0 : 2 * Design.px(16)
-            return (window.label,
+            return (window.displayLabel,
                     ResetCopy.text(for: resetsAt, now: now, format: resetTimeFormat,
                                    withAbsoluteStamp: true),
                     detailWidth - inset)

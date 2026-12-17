@@ -157,7 +157,7 @@ struct PhoneLinkSnapshotBuilder {
                 let pace = showsPace ? w.usagePace(now: now) : nil
                 return PhoneLinkSnapshot.Window(
                     id: w.id,
-                    label: w.label,
+                    label: w.displayLabel,
                     usedFraction: w.usedFraction,
                     remaining: w.remaining,
                     used: w.used,

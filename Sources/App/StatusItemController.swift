@@ -1016,7 +1016,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     /// the same three the tooltip spreads over three lines.
     static func windowLine(for window: LimitWindow, now: Date,
                            format: ResetTimeFormat = .automatic) -> String {
-        var line = "\(window.label): \(window.summary)"
+        var line = "\(window.displayLabel): \(window.summary)"
         if let resetsAt = window.resetsAt {
             line += " · \(ResetCopy.text(for: resetsAt, now: now, format: format))"
         }

@@ -603,6 +603,7 @@ final class PhoneLinkTests: XCTestCase {
             serverName: "Mac", serverVersion: "1", now: now, vendorSnapshots: [vendor]
         )
         let provider = try XCTUnwrap(snapshot.providers.first)
+        XCTAssertEqual(provider.windows.map(\.label), ["5h limit", "Weekly limit"])
         XCTAssertEqual(provider.headlineId, "weekly")
         XCTAssertEqual(provider.weeklyId, "session")
         XCTAssertEqual(provider.fiveHourId, "session")

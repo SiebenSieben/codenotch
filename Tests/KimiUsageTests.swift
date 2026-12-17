@@ -36,6 +36,7 @@ final class KimiUsageTests: XCTestCase {
         """
         let read = try KimiUsage.read(fromJSON: json)
         XCTAssertEqual(read.windows.map(\.id), ["rolling", "monthly-total", "monthly-code"])
+        XCTAssertEqual(read.windows.map(\.displayLabel), ["5h limit", "Monthly limit", "Monthly limit · Code"])
         XCTAssertEqual(read.windows.map(\.label), ["5h limit", "Monthly limit", "Monthly code limit"])
         let rolling = try XCTUnwrap(read.windows.first { $0.id == "rolling" })
         let monthly = try XCTUnwrap(read.windows.first { $0.id == "monthly-total" })

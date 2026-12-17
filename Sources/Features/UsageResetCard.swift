@@ -63,21 +63,13 @@ struct UsageResetCard: View {
         switch event.kind {
         case .reset:
             return L10n.t("\(event.providerName) Reset")
-        case .sessionLimitReached:
+        case .sessionLimitReached, .weeklyLimitReached:
             return L10n.t("\(event.providerName) Limit Reached")
-        case .weeklyLimitReached:
-            return L10n.t("\(event.providerName) Weekly Limit")
         }
     }
 
     private var subtitleText: String {
-        if let notice = event.noticeSubtitle { return notice }
-        switch event.kind {
-        case .reset:
-            return L10n.t("\(event.windowLabel) limit refreshed")
-        case .sessionLimitReached, .weeklyLimitReached:
-            return L10n.t("\(event.windowLabel) limit is spent")
-        }
+        event.noticeSubtitle ?? event.windowLabel
     }
 
     private var statusColor: Color {

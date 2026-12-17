@@ -1165,6 +1165,7 @@ final class ClaudeDashboardProviderTests: XCTestCase {
         }
         let snapshot = try await provider.fetchSnapshot()
         XCTAssertEqual(snapshot.windows.map(\.id), ["session", "weekly_all", "weekly_opus"])
+        XCTAssertEqual(snapshot.windows.map(\.displayLabel), ["5h limit", "Weekly limit", "Weekly limit · Opus"])
         XCTAssertEqual(snapshot.usedFraction, 0)
         XCTAssertNil(snapshot.windows.first?.resetsAt)
         XCTAssertEqual(snapshot.weeklyFraction, 0.255)

@@ -77,7 +77,7 @@ final class ThresholdNotifier {
                 threshold: threshold,
                 providerID: snapshot.id,
                 providerName: snapshot.displayName,
-                windowLabel: headline.label,
+                windowLabel: headline.displayLabel,
                 glyph: snapshot.glyph,
                 usedPercent: Int((percent).rounded()),
                 resetsAt: headline.resetsAt
@@ -99,12 +99,9 @@ enum ThresholdAlerts {
             content.title = alert.threshold >= 100
                 ? L10n.t("\(alert.providerName) limit reached")
                 : L10n.t("\(alert.providerName) is at \(alert.usedPercent)%")
-            if alert.threshold >= 100 {
-                content.body = alert.resetsAt.map {
-                    L10n.t("Its \(alert.windowLabel.lowercased()) limit is spent — resets \($0.formatted(date: .omitted, time: .shortened))")
-                } ?? L10n.t("Its \(alert.windowLabel.lowercased()) limit is spent.")
-            } else {
-                content.body = L10n.t("\(alert.usedPercent)% of its \(alert.windowLabel.lowercased()) limit used.")
+            content.body = alert.windowLabel
+            if alert.threshold >= 100, let reset = alert.resetsAt {
+                content.body += " · " + L10n.t("Resets \(reset.formatted(date: .omitted, time: .shortened))")
             }
             // One thread per provider, so two limits ending together read as
             // two notes, not one merged pile.
@@ -130,16 +127,15 @@ enum UsageAlertNotifications {
             guard granted else { return }
 
             let content = UNMutableNotificationContent()
-            let window = event.windowLabel.lowercased()
+            content.body = event.windowLabel
             switch event.kind {
             case .reset:
                 content.title = L10n.t("\(event.providerName) has reset")
-                content.body = L10n.t("Its \(window) limit is available again.")
             case .sessionLimitReached, .weeklyLimitReached:
                 content.title = L10n.t("\(event.providerName) limit reached")
-                content.body = event.resetsAt.map {
-                    L10n.t("Its \(window) limit is spent — resets \($0.formatted(date: .omitted, time: .shortened))")
-                } ?? L10n.t("Its \(window) limit is spent.")
+                if let reset = event.resetsAt {
+                    content.body += " · " + L10n.t("Resets \(reset.formatted(date: .omitted, time: .shortened))")
+                }
             }
             // Same threading as the crossing alerts: one pile per provider.
             content.threadIdentifier = event.providerID

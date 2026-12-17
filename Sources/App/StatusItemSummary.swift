@@ -166,12 +166,8 @@ struct StatusItemSummary: Equatable {
                             countdown: countdown, now: now, format: format,
                             showingRemaining: showingRemaining)
         if weeklyFraction != nil, let weeklyWindow {
-            // The window's own label, the way the line above already names the
-            // headline window. "Weekly" was baked in here when every provider
-            // that had a second window called it that; QianwenAI's is a monthly
-            // allowance, Claude's is "All models", and a bar that relabels
-            // either one is reporting a window the provider never declared.
-            detail += " · \(weeklyWindow.label): \(weeklyWindow.summary(showingRemaining: showingRemaining))"
+            // The second window can be monthly on some plans.
+            detail += " · \(weeklyWindow.displayLabel): \(weeklyWindow.summary(showingRemaining: showingRemaining))"
         }
         let usedFraction = (!isOver && window?.usedFraction?.isFinite == true)
             ? window?.usedFraction
@@ -206,7 +202,7 @@ struct StatusItemSummary: Equatable {
             let figures = isOver
                 ? [L10n.t("Resetting…")]
                 : [window.summary(showingRemaining: showingRemaining)] + [countdown].compactMap { $0 }
-            reading = "\(window.label): \(figures.joined(separator: " · "))"
+            reading = "\(window.displayLabel): \(figures.joined(separator: " · "))"
         } else if let headline = snapshot.headline {
             // What the account does meter, so a dash in the bar is explained
             // rather than merely shown.

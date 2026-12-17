@@ -24,7 +24,7 @@ final class UsageResetWatcherTests: XCTestCase {
                           label: String = "5-hour limit") -> ProviderSnapshot {
         ProviderSnapshot(
             id: id, displayName: name, glyph: .claude, fidelity: .official, status: .ok,
-            windows: [LimitWindow(id: "session", label: label, usedFraction: fraction, resetsAt: resetsAt)],
+            windows: [LimitWindow(id: "session", label: label, usedFraction: fraction, resetsAt: resetsAt, duration: 5 * 3600)],
             headlineID: "session"
         )
     }
@@ -61,7 +61,7 @@ final class UsageResetWatcherTests: XCTestCase {
         XCTAssertEqual(alerts.count, 1)
         XCTAssertEqual(alerts[0].providerID, "claude")
         XCTAssertEqual(alerts[0].providerName, "Claude")
-        XCTAssertEqual(alerts[0].windowLabel, "5-hour limit")
+        XCTAssertEqual(alerts[0].windowLabel, "5h limit")
         XCTAssertEqual(alerts[0].previousFraction, 0.90)
         XCTAssertEqual(alerts[0].currentFraction, 0.05)
     }
