@@ -61,10 +61,8 @@ enum RemoteCredentialCheck: Equatable, Sendable {
 
 /// One coding account on another machine, reached over SSH.
 ///
-/// The account's token lives where its CLI keeps it over there, and the
-/// usage endpoint answers the same bearer token from anywhere, so one SSH
-/// read per token lifetime is the whole transport. Key auth only: the poll
-/// runs on a timer and must never stop at a password prompt.
+/// Dashboard hosts send only usage windows. Direct hosts use the remote
+/// CLI login. Both require unattended SSH key authentication.
 struct RemoteHost: Identifiable, Codable, Equatable, Sendable {
     static func isRemote(providerID: String) -> Bool {
         RemoteHostKind.allCases.contains { providerID.hasPrefix($0.providerPrefix) }
@@ -95,6 +93,8 @@ struct RemoteHost: Identifiable, Codable, Equatable, Sendable {
     /// Optional `-i` path, for a key that is not the default.
     var identityFile: String?
     var isEnabled: Bool
+    var useDashboard: Bool = false
+    var usesClaudeDashboard: Bool { kind == .claude && useDashboard }
 
     init(id: String = UUID().uuidString, kind: RemoteHostKind = .claude,
          name: String, host: String, user: String,
@@ -129,6 +129,7 @@ struct RemoteHost: Identifiable, Codable, Equatable, Sendable {
     }
 
     func makeProvider() -> UsageProvider {
+        if usesClaudeDashboard { return ClaudeDashboardProvider(host: self) }
         switch kind {
         case .claude: return ClaudeRemoteProvider(host: self)
         case .codex: return CodexRemoteProvider(host: self)
@@ -145,7 +146,24 @@ struct RemoteHost: Identifiable, Codable, Equatable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, name, host, user, port, identityFile, isEnabled
+        case id, kind, name, host, user, port, identityFile, isEnabled, dashboardEnabled
+    }
+
+    // Older builds share our defaults and always pull the remote login for
+    // enabled Claude hosts. They must see a dashboard entry as disabled.
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(kind, forKey: .kind)
+        try container.encode(name, forKey: .name)
+        try container.encode(host, forKey: .host)
+        try container.encode(user, forKey: .user)
+        try container.encode(port, forKey: .port)
+        try container.encodeIfPresent(identityFile, forKey: .identityFile)
+        try container.encode(isEnabled && !usesClaudeDashboard, forKey: .isEnabled)
+        if usesClaudeDashboard {
+            try container.encode(isEnabled, forKey: .dashboardEnabled)
+        }
     }
 
     init(from decoder: Decoder) throws {
@@ -158,6 +176,11 @@ struct RemoteHost: Identifiable, Codable, Equatable, Sendable {
         user = try container.decodeIfPresent(String.self, forKey: .user) ?? ""
         port = try container.decodeIfPresent(Int.self, forKey: .port) ?? 22
         identityFile = try container.decodeIfPresent(String.self, forKey: .identityFile)
-        isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? true
+        if kind == .claude, let enabled = try container.decodeIfPresent(Bool.self, forKey: .dashboardEnabled) {
+            useDashboard = true
+            isEnabled = enabled
+        } else {
+            isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? true
+        }
     }
 }

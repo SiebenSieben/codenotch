@@ -175,6 +175,20 @@ provider's ring while a session is busy, and becomes a pulsing amber ring when
 one is blocked waiting on you. Hover for every live session by name, where it
 is running, and what it wants.
 
+**Remote Claude dashboards (macOS fork).** Under **Settings → Accounts → Remote Hosts**,
+choose **Claude** and enable **Use server dashboard**. The SSH host must already
+serve `GET http://127.0.0.1:3000/api/usage` and provide `/usr/bin/curl` and
+`/usr/bin/jq`. This mode works without a Claude login on the Mac. The dashboard
+owns authentication, API calls and rate limiting. Codenotch only requests its
+existing usage data over SSH.
+
+The dashboard returns `ok`, `session`, `week` and optional `models` (Opus or
+Sonnet). Each window has a numeric `percent` and an ISO 8601 `resetsAt` or
+`null`. The server filters the response before sending it over SSH. Only the
+window identifiers, percentages and reset times come back. A stale or failed
+response never triggers a direct request to Anthropic. Keep dashboard mode
+enabled to retain this behavior. Older builds see this host as disabled.
+
 Two Claude Code logins are two rings. Anyone who keeps a work account apart with
 `CLAUDE_CONFIG_DIR=~/.claude-work claude` gets a **Claude (work)** ring beside the
 personal one, with its own limits, its own sessions and its own row in Settings.

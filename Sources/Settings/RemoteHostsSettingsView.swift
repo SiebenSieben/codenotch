@@ -2,10 +2,8 @@ import SwiftUI
 
 /// Coding accounts on other machines, each with its own ring.
 ///
-/// A host is a kind plus an SSH destination. Saving probes the server first —
-/// reachable, what OS, and whether this kind's token is there — and only a
-/// host that answers all three is kept. The token itself is borrowed on every
-/// poll and held in memory only; nothing but the connection details is stored.
+/// Save checks the selected source over SSH. Dashboard mode never probes
+/// the CLI login or falls back to the direct provider.
 struct RemoteHostsSettingsView: View {
     @ObservedObject var preferences: Preferences
     /// The row being added or edited. Committed on Save rather than per
@@ -39,6 +37,7 @@ struct RemoteHostsSettingsView: View {
                         Spacer()
                         Button {
                             draft = RemoteHost(name: "", host: "", user: "")
+                            draft.useDashboard = true
                             isNew = true
                             probe = nil
                             isEditing = true
@@ -85,6 +84,15 @@ struct RemoteHostsSettingsView: View {
             .disabled(!isNew)
             .onChange(of: draft.kind) { _ in probe = nil }
 
+            if draft.kind == .claude {
+                Toggle(L10n.t("Use server dashboard"), isOn: $draft.useDashboard)
+                    .onChange(of: draft.useDashboard) { _ in probe = nil }
+                Text(draft.useDashboard
+                     ? L10n.t("Read only percentages and reset times over SSH from the server’s 127.0.0.1:3000/api/usage endpoint.")
+                     : L10n.t("Direct mode brings the Claude token to this Mac and contacts Anthropic from here."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
                 GridRow {
                     Text(L10n.t("Name"))
@@ -163,7 +171,7 @@ struct RemoteHostsSettingsView: View {
 
     private func hostRow(_ host: RemoteHost) -> some View {
         HStack {
-            Text(host.kind.displayName)
+            Text(host.usesClaudeDashboard ? L10n.t("Claude · Dashboard") : host.kind.displayName)
                 .font(.caption2.weight(.semibold))
                 .padding(.horizontal, 7)
                 .padding(.vertical, 3)
@@ -213,6 +221,7 @@ struct RemoteHostsSettingsView: View {
     /// re-probe — only the road and the kind do.
     private func connectionChanged(from stored: RemoteHost, to candidate: RemoteHost) -> Bool {
         stored.kind != candidate.kind
+            || stored.usesClaudeDashboard != candidate.usesClaudeDashboard
             || stored.host.trimmingCharacters(in: .whitespacesAndNewlines)
                 != candidate.host.trimmingCharacters(in: .whitespacesAndNewlines)
             || stored.user.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -254,8 +263,9 @@ struct RemoteHostsSettingsView: View {
                     } else {
                         preferences.updateRemoteHost(candidate)
                     }
-                    lastVerified[candidate.id] =
-                        L10n.t("Verified · \(report.os.displayName) · token found (\(report.found))")
+                    lastVerified[candidate.id] = candidate.usesClaudeDashboard
+                        ? L10n.t("Verified · Claude dashboard")
+                        : L10n.t("Verified · \(report.os.displayName) · token found (\(report.found))")
                     probe = nil
                     isEditing = false
                 } else {

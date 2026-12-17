@@ -64,6 +64,15 @@ enum RemoteProbe {
     }
 
     static func check(host: RemoteHost, run: RemoteSSH.Runner = RemoteSSH.run) throws -> Report {
+        if host.usesClaudeDashboard {
+            let result = try reach(host, ClaudeDashboardProvider.command, run: run)
+            do {
+                _ = try ClaudeDashboardProvider.windows(from: result)
+                return Report(found: "Claude dashboard", os: .other)
+            } catch {
+                throw Failure(message: L10n.t("Check the Claude dashboard at 127.0.0.1:3000/api/usage on the server and verify curl and jq are installed."))
+            }
+        }
         let result = try reach(host, script(for: host.kind), run: run)
         guard result.exitCode == 0 else {
             let line = RemoteSSH.firstLine(of: result.stderr)

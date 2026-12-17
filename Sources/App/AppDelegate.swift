@@ -306,7 +306,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             preferences.$remoteHosts
                 .map { hosts in
                     hosts.filter { $0.isEnabled && $0.isConfigured }.map {
-                        "\($0.id):\($0.kind):\($0.name):\($0.host):\($0.user):\($0.port):\($0.identityFile ?? "")"
+                        "\($0.id):\($0.kind):\($0.usesClaudeDashboard):\($0.name):\($0.host):\($0.user):\($0.port):\($0.identityFile ?? "")"
                     }
                 }
                 .removeDuplicates()

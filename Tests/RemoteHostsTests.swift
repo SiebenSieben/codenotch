@@ -1107,3 +1107,125 @@ final class RemoteHostsPreferencesTests: XCTestCase {
         XCTAssertEqual(preferences.remoteHosts.count, 2)
     }
 }
+
+final class ClaudeDashboardProviderTests: XCTestCase {
+    private var dashboard: RemoteHost {
+        var host = remoteHost()
+        host.useDashboard = true
+        return host
+    }
+
+    private func filter(_ input: String) throws -> RemoteSSH.CommandResult {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/jq")
+        process.arguments = ["-ces", ClaudeDashboardProvider.filter]
+        let stdin = Pipe(), stdout = Pipe(), stderr = Pipe()
+        process.standardInput = stdin
+        process.standardOutput = stdout
+        process.standardError = stderr
+        try process.run()
+        try stdin.fileHandleForWriting.write(contentsOf: Data(input.utf8))
+        try stdin.fileHandleForWriting.close()
+        process.waitUntilExit()
+        return .init(exitCode: process.terminationStatus,
+                     stdout: stdout.fileHandleForReading.readDataToEndOfFile(),
+                     stderr: String(decoding: stderr.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self))
+    }
+
+    func testDashboardModeStaysDisabledForOlderReaders() throws {
+        for enabled in [true, false] {
+            var host = dashboard
+            host.isEnabled = enabled
+            let data = try JSONEncoder().encode(host)
+            let raw = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            XCTAssertEqual(raw["isEnabled"] as? Bool, false)
+            let restored = try JSONDecoder().decode(RemoteHost.self, from: data)
+            XCTAssertEqual(restored, host)
+            XCTAssertTrue(restored.makeProvider() is ClaudeDashboardProvider)
+        }
+    }
+
+    func testServerFilterOnlyEmitsWindowsAndKeepsZeroWithoutReset() async throws {
+        let result = try filter("""
+        {"ok":true,"plan":"private","fetchedAt":1234,"token":"private",
+         "session":{"percent":0,"resetsAt":null,"extra":"private"},
+         "week":{"percent":25.5,"resetsAt":"2099-12-22T12:00:00+00:00"},
+         "models":[{"name":"Opus","percent":17,"resetsAt":"2099-12-22T12:00:00.000Z"},
+                   {"name":"private","percent":10}]}
+        """)
+        XCTAssertEqual(result.exitCode, 0)
+        XCTAssertTrue(result.stderr.isEmpty)
+        let rows = try XCTUnwrap(JSONSerialization.jsonObject(with: result.stdout) as? [[String: Any]])
+        XCTAssertEqual(rows.count, 3)
+        for row in rows { XCTAssertEqual(Set(row.keys), ["kind", "percent", "resets_at"]) }
+        XCTAssertFalse(String(decoding: result.stdout, as: UTF8.self).contains("private"))
+        let provider = ClaudeDashboardProvider(host: dashboard) { _, cmd in
+            XCTAssertEqual(cmd, ClaudeDashboardProvider.command)
+            return result
+        }
+        let snapshot = try await provider.fetchSnapshot()
+        XCTAssertEqual(snapshot.windows.map(\.id), ["session", "weekly_all", "weekly_opus"])
+        XCTAssertEqual(snapshot.usedFraction, 0)
+        XCTAssertNil(snapshot.windows.first?.resetsAt)
+        XCTAssertEqual(snapshot.weeklyFraction, 0.255)
+        XCTAssertNotNil(snapshot.windows[1].resetsAt)
+        XCTAssertNil(snapshot.plan)
+        XCTAssertNil(snapshot.resetCredits)
+        XCTAssertNil(provider.account()?.manageURL)
+    }
+
+    func testInvalidOrStaleRepliesCannotPassThrough() throws {
+        for input in [
+            #"{"ok":false,"error":"private","session":{"percent":30}}"#,
+            #"{"ok":true,"stale":true,"week":{"percent":10}}"#,
+            #"{"ok":true,"week":{"percent":15,"resetsAt":"private"}}"#,
+            #"{"ok":true,"session":{"percent":"private"}}"#,
+            #"{"ok":true,"session":{"percent":-5}}"#,
+            #"{"ok":false,"error":"token_expired"}"#,
+            #"{"ok":false,"error":"unauthorized"}"#
+        ] {
+            let result = try filter(input)
+            XCTAssertTrue(result.stdout.isEmpty)
+            XCTAssertTrue(result.stderr.isEmpty)
+            XCTAssertThrowsError(try ClaudeDashboardProvider.windows(from: result))
+        }
+    }
+
+    func testProbeAndFailureNeverTryCredentialCommands() async throws {
+        let command = ClaudeDashboardProvider.command
+        XCTAssertTrue(command.contains("127.0.0.1:3000/api/usage"))
+        XCTAssertFalse(command.contains(".credentials"))
+        XCTAssertFalse(command.contains("anthropic.com"))
+        XCTAssertFalse(command.contains("keychain"))
+        let run: RemoteSSH.Runner = { _, cmd in
+            XCTAssertEqual(cmd, command)
+            return .init(exitCode: 42, stdout: Data(), stderr: "")
+        }
+        XCTAssertThrowsError(try RemoteProbe.check(host: dashboard, run: run))
+        do {
+            _ = try await ClaudeDashboardProvider(host: dashboard, run: run).fetchSnapshot()
+            XCTFail("An unavailable dashboard cannot produce a reading")
+        } catch UsageProviderError.apiError {}
+    }
+
+    func testWeeklyOnlyReadingIsCachedUntilExplicitRefresh() async throws {
+        final class Counter: @unchecked Sendable {
+            private let lock = NSLock()
+            private var count = 0
+            func increment() { lock.withLock { count += 1 } }
+            var value: Int { lock.withLock { count } }
+        }
+        let calls = Counter()
+        let result = try filter(#"{"ok":true,"session":null,"week":{"percent":20,"resetsAt":"2099-01-02T03:04:05Z"}}"#)
+        let provider = ClaudeDashboardProvider(host: dashboard) { _, _ in
+            calls.increment()
+            return result
+        }
+        let first = try await provider.fetchSnapshot()
+        XCTAssertEqual(first.usedFraction, 0.2)
+        _ = try await provider.fetchSnapshot(freshness: .live)
+        XCTAssertEqual(calls.value, 1)
+        _ = try await provider.fetchSnapshot(freshness: .fromSource)
+        XCTAssertEqual(calls.value, 2)
+    }
+}
